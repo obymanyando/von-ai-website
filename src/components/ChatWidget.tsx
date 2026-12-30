@@ -95,7 +95,7 @@ export default function ChatWidget() {
 
   const QUICK_REPLIES = [
     t("chatWidget.quickReplies.whatIsOffer"),
-    t("chatWidget.quickReplies.whichWorkflows"),
+    t("chatWidget.quickReplies.whichSize"),
     t("chatWidget.quickReplies.whatCost"),
     t("chatWidget.quickReplies.howToStart"),
   ];

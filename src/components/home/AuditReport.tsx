@@ -2,22 +2,22 @@ import { KeyboardEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   EXAMPLE_REPORT_ROW_COUNT,
-  EXAMPLE_REPORT_WORKFLOWS,
-  type ExampleReportWorkflow,
+  EXAMPLE_REPORT_SIZES,
+  type ExampleReportSize,
 } from "@/data/exampleReport";
 import { pad2 } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 
-/** Product-UI mock of the results report (after 30 days live), in an app window. */
-export function ResultsReport() {
+/** Product-UI mock of the audit result, one tab per firm size, in an app window. */
+export function AuditReport() {
   const { t } = useTranslation();
-  const [active, setActive] = useState<ExampleReportWorkflow>("enquiry");
+  const [active, setActive] = useState<ExampleReportSize>("small");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const k = (key: string) => t(`home.report.${active}.${key}`);
 
   // Roving focus between tabs, per the WAI-ARIA tabs pattern.
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
-    const last = EXAMPLE_REPORT_WORKFLOWS.length - 1;
+    const last = EXAMPLE_REPORT_SIZES.length - 1;
     const next =
       e.key === "ArrowDown" || e.key === "ArrowRight"
         ? (i === last ? 0 : i + 1)
@@ -30,7 +30,7 @@ export function ResultsReport() {
               : null;
     if (next === null) return;
     e.preventDefault();
-    setActive(EXAMPLE_REPORT_WORKFLOWS[next]);
+    setActive(EXAMPLE_REPORT_SIZES[next]);
     tabRefs.current[next]?.focus();
   };
 
@@ -51,9 +51,9 @@ export function ResultsReport() {
 
       <div className="grid min-h-[360px] overflow-hidden rounded-t-[10px] border border-b-0 border-line-inner bg-white md:grid-cols-[minmax(200px,260px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-1 border-b border-line-inner px-4 py-[22px] text-sm text-ink-body md:border-b-0 md:border-r">
-          <p className="mono-label px-2.5 pb-2.5">{t("home.report.workflowLabel")}</p>
+          <p className="mono-label px-2.5 pb-2.5">{t("home.report.sizeLabel")}</p>
           <div role="tablist" aria-orientation="vertical" className="flex flex-col gap-1">
-            {EXAMPLE_REPORT_WORKFLOWS.map((id, i) => {
+            {EXAMPLE_REPORT_SIZES.map((id, i) => {
               const selected = id === active;
               return (
                 <button
@@ -80,11 +80,11 @@ export function ResultsReport() {
           </div>
           <div className="mt-4 flex flex-col gap-2 border-t border-line-inner px-2.5 pt-4 md:mt-auto">
             <div className="flex justify-between font-mono text-[11px] uppercase text-ink-meta">
-              <span>{t("home.report.timelineStart")}</span>
-              <span>{t("home.report.timelineEnd")}</span>
+              <span>{k("timelineStart")}</span>
+              <span>{k("timelineEnd")}</span>
             </div>
             <div className="h-1 rounded-sm bg-brand-ring" />
-            <span className="text-[13px] text-ink-soft">{t("home.report.liveLabel")}</span>
+            <span className="text-[13px] text-ink-soft">{k("timelineLabel")}</span>
           </div>
         </div>
 
@@ -103,13 +103,13 @@ export function ResultsReport() {
             <thead className="bg-surface-sub font-mono text-[11px] uppercase tracking-[.04em] text-ink-meta">
               <tr>
                 <th scope="col" className="w-1/2 px-4 py-2.5 text-left font-normal">
-                  {t("home.report.measure")}
+                  {k("col1")}
                 </th>
                 <th scope="col" className="px-2 py-2.5 text-left font-normal">
-                  {t("home.report.day0")}
+                  {k("col2")}
                 </th>
                 <th scope="col" className="px-2 py-2.5 pr-4 text-left font-normal">
-                  {t("home.report.day30")}
+                  {k("col3")}
                 </th>
               </tr>
             </thead>
@@ -119,9 +119,9 @@ export function ResultsReport() {
                   <th scope="row" className="border-t border-line-inner px-4 py-3 text-left font-normal">
                     {k(`row${n}Label`)}
                   </th>
-                  <td className="border-t border-line-inner px-2 py-3 text-ink-meta">{k(`row${n}Day0`)}</td>
+                  <td className="border-t border-line-inner px-2 py-3 text-ink-meta">{k(`row${n}Col2`)}</td>
                   <td className="border-t border-line-inner px-2 py-3 pr-4 font-medium text-brand-text">
-                    {k(`row${n}Day30`)}
+                    {k(`row${n}Col3`)}
                   </td>
                 </tr>
               ))}

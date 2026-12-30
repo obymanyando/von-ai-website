@@ -5,19 +5,19 @@ import { Hero } from "@/components/home/Hero";
 import { Problem } from "@/components/home/Problem";
 import { Offer } from "@/components/home/Offer";
 import { Process } from "@/components/home/Process";
-import { Results } from "@/components/home/Results";
+import { Next } from "@/components/home/Next";
 import { Fit } from "@/components/home/Fit";
 import { Faq } from "@/components/home/Faq";
 import { CONTACT_EMAIL, FAQ_COUNT } from "@/lib/site";
 
 const DESCRIPTION =
-  "One AI workflow, live in 30 days and measured against how you work today. For professional services firms with 10 to 100 people.";
+  "An AI Audit that shows which job to improve first, how it goes today and whether AI is the right answer. For professional services firms with 1 to 100 people.";
 
 export default function Home() {
   const { t } = useTranslation();
 
   // Structured data deliberately carries no price, priceRange or offers:
-  // pricing is quoted after the free call (home.faq.a1).
+  // the price is given on the free call (home.faq.a1).
   const jsonLd = [
     {
       "@context": "https://schema.org",
@@ -41,12 +41,12 @@ export default function Home() {
 
   return (
     <Layout closingCta={{ title: t("home.finalCta.title"), subtitle: t("home.finalCta.subtitle") }}>
-      <SEO title="VonAI | One AI workflow, live in 30 days" description={DESCRIPTION} canonical="/" jsonLd={jsonLd} />
+      <SEO title="VonAI | Know where AI pays off before you spend on it" description={DESCRIPTION} canonical="/" jsonLd={jsonLd} />
       <Hero />
       <Problem />
       <Offer />
       <Process />
-      <Results />
+      <Next />
       <Fit />
       <Faq />
     </Layout>

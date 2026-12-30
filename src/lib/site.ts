@@ -13,7 +13,7 @@ export const INSIGHTS_ENABLED = false;
 export const HOME_SECTIONS = [
   { id: "offer", labelKey: "nav.offer" },
   { id: "process", labelKey: "nav.process" },
-  { id: "results", labelKey: "nav.results" },
+  { id: "next", labelKey: "nav.next" },
   { id: "faq", labelKey: "nav.faq" },
 ] as const;
 

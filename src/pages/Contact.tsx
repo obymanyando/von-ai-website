@@ -229,7 +229,7 @@ export default function Contact() {
     <Layout footerVariant="minimal">
       <SEO
         title="Book a free call | VonAI"
-        description="A free 30-minute call. Tell us which workflow takes the most time, and we'll tell you honestly whether it's a good fit."
+        description="A free 30-minute call. Tell us what takes up the most time, and we'll tell you honestly whether an audit would help."
         canonical="/contact"
       />
       <header className="site-container flex flex-col gap-5 pb-12 pt-16 md:pt-[88px]">
