@@ -82,23 +82,25 @@ export async function setStatus(db: SupabaseClient, leadId: string, status: stri
 }
 
 /** Tell the team what came in and what the agent did. Reply-To is the lead, so Oby can step in. */
-export async function notifyTeam(args: {
+export async function notifyTeam(db: SupabaseClient, args: {
   subject: string;
   lead: { name: string; email: string; company?: string | null };
   incoming: string;
   outcome: string;
   sent?: string;
 }): Promise<void> {
+  const agentAddress = await getSetting(db, "reply_to");
   const block = (s: string) => escapeHtml(s).replace(/\n/g, "<br>");
   await sendEmail({
     from: "VonAI Leads <hello@comms.von-ai.com>",
     to: [TEAM_INBOX],
-    reply_to: args.lead.email,
+    // The agent's address is included so that a reply from the team tells it to step back.
+    reply_to: [args.lead.email, ...(agentAddress ? [agentAddress] : [])],
     subject: args.subject.replace(/\s+/g, " ").slice(0, 200),
     html: `<p><strong>${block(args.outcome)}</strong></p>
 <p>${block(args.lead.name)}, ${block(args.lead.email)}${args.lead.company ? `, ${block(args.lead.company)}` : ""}</p>
 <p><strong>They wrote:</strong><br>${block(args.incoming)}</p>
 ${args.sent ? `<p><strong>The agent replied:</strong><br>${block(args.sent)}</p>` : ""}
-<p>Replying to this email writes to the lead directly.</p>`,
+<p>Replying to this email writes to the lead directly. The agent then leaves this lead to you.</p>`,
   });
 }

@@ -1,9 +1,10 @@
 // Resend webhook (email.received): a lead answered, so the AI agent answers back.
-// Also takes two token-protected admin calls, see README.md.
+// Also takes token-protected admin calls, see README.md.
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   addressOf,
   decide,
+  FOLLOW_UP_NOTE,
   isAutomated,
   MAX_AGENT_REPLIES,
   stripQuoted,
@@ -11,7 +12,16 @@ import {
   type Decision,
   type Turn,
 } from "../_shared/lead-agent.ts";
-import { getSetting, getTurns, notifyTeam, sendToLead, setSetting, setStatus, type Lead } from "../_shared/lead-store.ts";
+import {
+  getSetting,
+  getTurns,
+  notifyTeam,
+  sendToLead,
+  setSetting,
+  setStatus,
+  TEAM_INBOX,
+  type Lead,
+} from "../_shared/lead-store.ts";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -27,6 +37,10 @@ const resend = async (path: string, init: RequestInit = {}) => {
 };
 
 type Db = SupabaseClient;
+
+const FOLLOW_UP_AFTER_DAYS = 3;
+// Older silence is left alone, so switching this on never revives old leads.
+const FOLLOW_UP_UNTIL_DAYS = 10;
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
@@ -58,6 +72,17 @@ Deno.serve(async (req) => {
   }
 });
 
+async function findLead(db: Db, email: string): Promise<Lead | null> {
+  const { data } = await db
+    .from("leads")
+    .select()
+    .ilike("email", email.replace(/[\\%_]/g, "\\$&"))
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<Lead>();
+  return data;
+}
+
 async function handleEmail(db: Db, emailId: string): Promise<string> {
   const mail = await resend(`/emails/receiving/${emailId}`);
 
@@ -72,17 +97,19 @@ async function handleEmail(db: Db, emailId: string): Promise<string> {
   if (isAutomated(headers, mail.from)) return "automated mail";
 
   const from = addressOf(mail.from);
+  if (from === TEAM_INBOX) {
+    // Someone on the team answered a summary, which also reaches the lead.
+    for (const address of recipients.filter((r) => r !== replyTo)) {
+      const taken = await findLead(db, address);
+      if (taken) await setStatus(db, taken.id, "handoff");
+    }
+    return "a person took over";
+  }
   const text = stripQuoted(mail.text || String(mail.html ?? "").replace(/<style[\s\S]*?<\/style>|<[^>]+>/gi, " ")).slice(0, 8000);
 
-  const { data: lead } = await db
-    .from("leads")
-    .select()
-    .ilike("email", from.replace(/[\\%_]/g, "\\$&"))
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle<Lead>();
+  const lead = await findLead(db, from);
   if (!lead) {
-    await notifyTeam({
+    await notifyTeam(db, {
       subject: `Email from someone new: ${mail.subject ?? ""}`,
       lead: { name: mail.from, email: from },
       incoming: text,
@@ -133,7 +160,7 @@ async function handleEmail(db: Db, emailId: string): Promise<string> {
     outcome = `Your reply is needed. The agent failed: ${err}`;
   }
 
-  await notifyTeam({
+  await notifyTeam(db, {
     subject: `${outcome.startsWith("Your reply") ? "Your reply needed" : "Lead replied"}: ${lead.name}`,
     lead,
     incoming: text,
@@ -143,11 +170,80 @@ async function handleEmail(db: Db, emailId: string): Promise<string> {
   return decision?.action ?? "handed to a person";
 }
 
-async function admin(db: Db, body: { action: string; domain?: string; endpoint?: string; lead?: { name: string }; turns?: Turn[] }) {
+/** One follow-up, ever, to each lead who went quiet without booking. Called by a cron job. */
+async function followUp(db: Db, dryRun: boolean) {
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+  const { data: leads, error } = await db
+    .from("leads")
+    .select()
+    .eq("status", "open")
+    .is("followed_up_at", null)
+    .lt("updated_at", daysAgo(FOLLOW_UP_AFTER_DAYS))
+    .gt("updated_at", daysAgo(FOLLOW_UP_UNTIL_DAYS))
+    .limit(20)
+    .returns<Lead[]>();
+  if (error) throw new Error(`follow-up leads: ${error.message}`);
+  if (dryRun) return { due: leads.map((l) => l.id) };
+
+  const results: string[] = [];
+  for (const lead of leads) {
+    // Claim first: two runs at once, or a failure halfway, must never mean two emails.
+    const { data: claimed } = await db
+      .from("leads")
+      .update({ followed_up_at: new Date().toISOString() })
+      .eq("id", lead.id)
+      .eq("status", "open")
+      .is("followed_up_at", null)
+      .select("id");
+    if (!claimed?.length) continue;
+    let outcome: string;
+    let sent: string | undefined;
+    const turns = await getTurns(db, lead.id);
+    try {
+      const decision = await decide(Deno.env.get("GOOGLE_AI_API_KEY") ?? "", lead, [
+        ...turns,
+        { direction: "note", body: FOLLOW_UP_NOTE },
+      ]);
+      if (decision.action === "reply") {
+        await sendToLead(db, lead, decision.reply, turns.map((t) => t.message_id).filter((id): id is string => !!id));
+        sent = decision.reply;
+        outcome = "This lead went quiet, so the agent sent its one follow-up. It will not write again unless they answer.";
+      } else {
+        outcome = `This lead went quiet. The agent sent no follow-up: ${decision.reason}`;
+      }
+    } catch (err) {
+      console.error("follow-up failed:", err);
+      outcome = `This lead went quiet and the follow-up failed: ${err}`;
+    }
+    results.push(sent ? "sent" : "not sent");
+    await notifyTeam(db, {
+      subject: `Quiet lead: ${lead.name}`,
+      lead,
+      incoming: [...turns].reverse().find((t) => t.direction === "in")?.body ?? "",
+      outcome,
+      sent,
+    }).catch((err) => console.error("team notification:", err));
+  }
+  return { results };
+}
+
+type AdminCall = {
+  action: string;
+  domain?: string;
+  endpoint?: string;
+  lead?: { name: string };
+  turns?: Turn[];
+  follow_up?: boolean;
+  dry_run?: boolean;
+};
+
+async function admin(db: Db, body: AdminCall) {
   // Run the agent on a made-up conversation. Sends and saves nothing.
   if (body.action === "preview") {
-    return await decide(Deno.env.get("GOOGLE_AI_API_KEY") ?? "", body.lead!, body.turns!);
+    const note: Turn[] = body.follow_up ? [{ direction: "note", body: FOLLOW_UP_NOTE }] : [];
+    return await decide(Deno.env.get("GOOGLE_AI_API_KEY") ?? "", body.lead!, [...body.turns!, ...note]);
   }
+  if (body.action === "follow_up") return await followUp(db, !!body.dry_run);
   // Turn on receiving for the domain and register this function as its webhook. Safe to repeat.
   if (body.action === "setup") {
     const domains = (await resend("/domains")).data as { id: string; name: string }[];

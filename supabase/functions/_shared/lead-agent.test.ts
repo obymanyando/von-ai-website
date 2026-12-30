@@ -101,3 +101,12 @@ test("verifyWebhook accepts a valid signature and refuses tampering and old even
   assert.equal(await verifyWebhook(secret, headers, "{}", now + 600_000), false);
   assert.equal(await verifyWebhook(secret, new Headers(), "{}", now), false);
 });
+
+test("a note reaches the model as our own text, not as the lead's", () => {
+  const m = buildMessages({ name: "Anna" }, [
+    { direction: "in", body: "Hello" },
+    { direction: "out", body: "Hi" },
+    { direction: "note", body: "follow up" },
+  ]);
+  assert.deepEqual(m.at(-1), { role: "user", content: "follow up" });
+});

@@ -121,7 +121,7 @@ Types: `src/integrations/supabase/types.ts` (auto-generated — do not hand-edit
 |---|---|
 | `chat/` | AI chat streaming via SSE; called from `ChatWidget.tsx`. Its `VONAI_CONTEXT` prompt mirrors the offer copy and must never quote prices |
 | `send-contact-email/` | Contact form handler; called from `Contact.tsx`. Saves the lead, sends the AI agent's first reply and emails a summary to `hello@von-ai.com` |
-| `lead-inbound/` | Resend webhook: the AI agent answers a lead's email replies until they book. See its README. Its prompt (`_shared/lead-agent.ts`) mirrors the offer and must never quote prices |
+| `lead-inbound/` | Resend webhook: the AI agent answers a lead's email replies until they book, and can send quiet leads one follow-up (cron job `lead-follow-up`). See its README. Its prompt (`_shared/lead-agent.ts`) mirrors the offer and must never quote prices |
 | `og-meta/` | Open Graph meta for `/`, `/contact`, `/resources` (other paths fall back to `/`). The `/resources` entry is kept for re-enabling Insights |
 
 All have `verify_jwt: false`. `chat/` and `send-contact-email/` are rate limited; `lead-inbound/` checks Resend's webhook signature.

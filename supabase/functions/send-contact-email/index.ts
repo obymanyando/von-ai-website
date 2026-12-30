@@ -107,7 +107,7 @@ async function firstReply(db: SupabaseClient, lead: Lead, message: string) {
     stop: `Closed without a call. ${decision.reason}`,
   }[decision.action];
   try {
-    await notifyTeam({
+    await notifyTeam(db, {
       subject: `${decision.action === "handoff" ? "Your reply needed" : "New lead"}: ${lead.name}`,
       lead,
       incoming: message,
