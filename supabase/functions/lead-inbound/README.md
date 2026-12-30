@@ -5,7 +5,7 @@ An AI agent that answers people who use the contact form, by email, until they b
 1. `send-contact-email` saves the form, sends the agent's first reply with the booking link, and emails a summary to `hello@von-ai.com`.
 2. The lead replies to `hello@comms.von-ai.com`. Resend calls `lead-inbound`, which answers and sends another summary.
 3. The agent stops when the lead says they booked, declines, or needs a person ("handoff"), when it fails, or after 8 emails. After a handoff it stays quiet and only forwards. Replying to a summary from `hello@von-ai.com` also hands the lead over to you.
-4. A lead who goes quiet for 3 days without booking gets one follow-up, once the `lead-follow-up` cron job is on (see below).
+4. A lead who goes quiet for 3 days without booking gets one follow-up, sent by the `lead-follow-up` cron job (see below).
 
 The prompt and all safety checks are in `../_shared/lead-agent.ts`. A reply that mentions a sum of money or any link other than the booking page is never sent. Change the offer there when the site's offer changes.
 
@@ -32,7 +32,7 @@ POST with the header `x-setup-token`:
 
 ## Follow-up job
 
-Not created by a migration, because it emails real leads. Weekdays at 08:23 UTC:
+On since 30 December 2026, weekdays at 08:23 UTC. Not in a migration, because it emails real leads. To create it:
 
 ```sql
 SELECT cron.schedule('lead-follow-up', '23 8 * * 1-5', $$
