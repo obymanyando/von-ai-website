@@ -22,11 +22,11 @@ npm run lint               # ESLint (20 pre-existing errors: Admin, Auth, BrandG
 npm run build              # Production build (Vite) chained with check:copy
 npm run check:copy         # i18n keys resolve, _parked unreferenced, no prices shipped (needs dist/)
 npm run preview            # Preview production build locally
-npm run test:workers       # Node test runner on workers/**/*.test.ts (needs Node 22.18+)
+npm run test:workers       # Node test runner on workers/ and supabase/functions/ *.test.ts (needs Node 22.18+)
 npm run typecheck:workers  # tsc on workers/supabase-keepalive
 ```
 
-The app has no test runner; only `workers/` has tests (`npm run test:workers`). `check:copy` is the automated copy gate; it runs after every build and fails the build on a violation.
+The app has no test runner; only `workers/` and `supabase/functions/` have tests (`npm run test:workers`). `check:copy` is the automated copy gate; it runs after every build and fails the build on a violation.
 
 ### Commit gate
 
@@ -111,7 +111,7 @@ Shared component classes in `index.css` (`@layer components`): `site-container`,
 Client: `src/integrations/supabase/client.ts`
 Types: `src/integrations/supabase/types.ts` (auto-generated — do not hand-edit)
 
-**Tables:** `chat_conversations`, `chat_messages`, `contact_submissions`, `rate_limit_events`, `user_roles`. `testimonials` (public read, not in migrations) is what `workers/supabase-keepalive` reads every 3 days to stop the free-tier project pausing; see its README.
+**Tables:** `chat_conversations`, `chat_messages`, `contact_submissions`, `rate_limit_events`, `user_roles`, `leads`, `lead_messages`, `lead_agent_settings` (service role only, holds a secret). `testimonials` (public read, not in migrations) is what `workers/supabase-keepalive` reads every 3 days to stop the free-tier project pausing; see its README. The `keepalive-api` cron job in the database does the same every 4 hours.
 **RPC:** `has_role(user_id, role)`, `get_users_with_roles()`
 **RLS:** enabled on all tables; admin role required for sensitive reads
 
@@ -120,10 +120,11 @@ Types: `src/integrations/supabase/types.ts` (auto-generated — do not hand-edit
 | Function | Purpose |
 |---|---|
 | `chat/` | AI chat streaming via SSE; called from `ChatWidget.tsx`. Its `VONAI_CONTEXT` prompt mirrors the offer copy and must never quote prices |
-| `send-contact-email/` | Contact form email handler; called from `Contact.tsx`. Its `pilot-lead` branch has no caller since the pilot page was removed |
+| `send-contact-email/` | Contact form handler; called from `Contact.tsx`. Saves the lead, sends the AI agent's first reply and emails a summary to `hello@von-ai.com` |
+| `lead-inbound/` | Resend webhook: the AI agent answers a lead's email replies until they book. See its README. Its prompt (`_shared/lead-agent.ts`) mirrors the offer and must never quote prices |
 | `og-meta/` | Open Graph meta for `/`, `/contact`, `/resources` (other paths fall back to `/`). The `/resources` entry is kept for re-enabling Insights |
 
-All three have `verify_jwt: false` (public endpoints with IP-based rate limiting).
+All have `verify_jwt: false`. `chat/` and `send-contact-email/` are rate limited; `lead-inbound/` checks Resend's webhook signature.
 
 ### Environment Variables
 

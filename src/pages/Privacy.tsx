@@ -48,6 +48,13 @@ export default function Privacy() {
                 follow up about our services. We do not sell or share your data with third
                 parties for marketing purposes.
               </p>
+              <p className="text-muted-foreground">
+                An AI assistant writes and sends our first replies to your message and to your
+                answers. Its emails say so, and a person reads the conversation. To do this, your
+                name, company and messages are processed by our service providers: Google (Gemini
+                API) for the AI, Supabase for storage and Resend for email. If you would rather
+                hear only from a person, say so in your message or email us directly.
+              </p>
             </section>
 
             <section>
