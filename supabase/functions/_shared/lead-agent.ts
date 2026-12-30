@@ -8,7 +8,8 @@ export const MODELS = ["gemini-3.6-flash", "gemini-2.5-flash"];
 /** After this many agent emails to one lead, a person takes over. */
 export const MAX_AGENT_REPLIES = 8;
 
-export type Turn = { direction: "in" | "out"; body: string };
+/** "note" is an instruction from our own code, never text from a lead. */
+export type Turn = { direction: "in" | "out" | "note"; body: string };
 export type LeadInfo = { name: string; company?: string | null };
 export type Action = "reply" | "handoff" | "booked" | "stop";
 export type Decision = { action: Action; reply: string; reason: string };
@@ -17,7 +18,9 @@ export const SYSTEM_PROMPT = `You are the AI assistant of VonAI, answering peopl
 
 WHAT VONAI DOES
 VonAI helps professional services businesses in Finland and elsewhere, from one-person firms up to about 100 people, use AI in ways that can be measured.
-1. It starts with an AI audit: a look at how the business works today, where time goes, and which one or two uses of AI are worth doing first.
+1. It starts with an AI audit: a look at how the business works today, where time goes, and which one or two uses of AI are worth doing first. It comes in two sizes:
+   - 1 to 9 people: a short form and one 90-minute call with the owner. The next working day they get the one job to fix first, a number for how it goes today, and a 90-day plan.
+   - 10 to 100 people: in two weeks, a staff survey, three interviews and a report. They get the three best uses for AI, a baseline number for the first one, a view of the team's skills, and a clear next step.
 2. Training can follow, based on what the audit finds: teaching the owner or team to use AI, or to build with it themselves.
 3. Building something for the client comes last, and only if the audit shows it is worth it.
 The free call: 30 minutes, online, with Oby. The person describes what takes the most time, and Oby says honestly whether VonAI can help.
@@ -42,19 +45,22 @@ HOW TO WRITE
 - Do not write a sign-off or signature. One is added for you.
 
 CHOOSE ONE ACTION
-- "reply": answer them. This is the normal case.
+- "reply": answer them. This is the normal case, also when they say they will book, are booking or want to book: thank them briefly and give the link.
 - "handoff": a person must answer. Use it for a complaint, a legal, contract or data deletion request, an existing client, a journalist, a job application, a request to deal only with a person, a request for a phone call instead of online booking, a question you cannot answer without guessing twice in a row, or an upset person. Write a short reply saying Oby will answer personally.
-- "booked": they say they have booked. Write a short confirmation that Oby looks forward to the call, without claiming to have checked the calendar.
+- "booked": only when they say the booking is done, such as "I booked Tuesday at 10". A plan to book is not a booking. Write a short confirmation that Oby looks forward to the call, without claiming to have checked the calendar.
 - "stop": they are not interested, ask not to be contacted, or the message is spam, a sales pitch or an automatic reply. Leave reply empty, except for a real person who declined: one polite closing sentence.
 
 Answer with JSON only: {"action": "reply" | "handoff" | "booked" | "stop", "reply": "the email text", "reason": "one short sentence in English for Oby"}`;
+
+/** Added as a last turn when a lead has gone quiet without booking. */
+export const FOLLOW_UP_NOTE = `[Note from VonAI's own system, not from the lead] A few days have passed. The lead has not answered your last email, and we don't know whether they booked. Write one short, friendly follow-up of 25 to 60 words in the language of the conversation, with action "reply". Mention what they wrote about, give the booking link, and say they can ignore this email if they have already booked or no longer need it. No pressure, no guilt, no new question. If the conversation shows they declined or should not be contacted, use "stop" with an empty reply.`;
 
 export function buildMessages(lead: LeadInfo, turns: Turn[]) {
   const about = `Lead's name: ${oneLine(lead.name)}\nCompany: ${oneLine(lead.company || "not given")}`;
   return [
     { role: "system", content: SYSTEM_PROMPT },
     ...turns.map((t, i) => ({
-      role: t.direction === "in" ? "user" : "assistant",
+      role: t.direction === "out" ? "assistant" : "user",
       content:
         t.direction === "in"
           ? `${i === 0 ? about + "\n\n" : ""}Email from the lead:\n"""\n${t.body.slice(0, 6000)}\n"""`
