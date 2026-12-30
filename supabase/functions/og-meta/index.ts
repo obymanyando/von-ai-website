@@ -28,12 +28,12 @@ const BOT_USER_AGENTS = [
 // Route-specific meta data
 const ROUTE_META: Record<string, { title: string; description: string }> = {
   '/': {
-    title: 'VonAI | One AI workflow, live in 30 days',
-    description: 'One AI workflow, live in 30 days and measured against how you work today. For professional services firms with 10 to 100 people.',
+    title: 'VonAI | Know where AI pays off before you spend on it',
+    description: 'An AI Audit that shows which job to improve first, how it goes today and whether AI is the right answer. For professional services firms with 1 to 100 people.',
   },
   '/contact': {
     title: 'Book a free call | VonAI',
-    description: "A free 30-minute call. Tell us which workflow takes the most time, and we'll tell you honestly whether it's a good fit.",
+    description: "A free 30-minute call. Tell us what takes up the most time, and we'll tell you honestly whether an audit would help.",
   },
   '/resources': {
     title: 'Insights: practical AI playbooks for service firms | VonAI',

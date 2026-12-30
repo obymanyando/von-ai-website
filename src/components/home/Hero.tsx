@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ResultsReport } from "./ResultsReport";
+import { AuditReport } from "./AuditReport";
 
 export function Hero() {
   const { t } = useTranslation();
@@ -37,7 +37,7 @@ export function Hero() {
           aria-hidden
           className="ring-deco left-[-220px] top-[140px] h-[340px] w-[340px] border-[60px] md:left-[-300px] md:top-10 md:h-[520px] md:w-[520px] md:border-[90px]"
         />
-        <ResultsReport />
+        <AuditReport />
       </div>
     </header>
   );

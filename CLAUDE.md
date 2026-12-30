@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Is
 
-VonAI website (von-ai.com): the landing site for one offer, "one AI workflow, live in 30 days, measured against a day-0 baseline", aimed at professional services firms with 10 to 100 people. Two public pages (single-page Home, Contact), an Insights library that is built but hidden (`INSIGHTS_ENABLED = false`), plus an admin dashboard and a (currently disabled) AI chat assistant. The design source is the handoff in `vonai_redesign/` (README, HTML references, `en.json`).
+VonAI website (von-ai.com): the landing site for one offer, an AI Audit in two sizes (1 to 9 people, 10 to 100 people), aimed at professional services firms. Training, coaching and builds are only sold from an audit's findings. Two public pages (single-page Home, Contact), an Insights library that is built but hidden (`INSIGHTS_ENABLED = false`), plus an admin dashboard and a (currently disabled) AI chat assistant. The design source is the handoff in `vonai_redesign/` (README, HTML references, `en.json`); its layout and tokens still apply, but its copy sells the retired 30-day workflow offer. No client case is shown until a client agrees to be named.
 
 ---
 
@@ -62,7 +62,7 @@ All routes are client-side. Public pages wrap themselves in `<Layout>` (Navbar +
 
 | Route | Page |
 |---|---|
-| `/` | Home: one long page with anchors `#offer`, `#process`, `#results`, `#faq` |
+| `/` | Home: one long page with anchors `#offer`, `#process`, `#next`, `#faq` |
 | `/contact` | Calendly inline embed + contact form (`send-contact-email`) |
 | `/resources` | Insights library (featured banner, type/access filters). Hidden: redirects to `/` while `INSIGHTS_ENABLED` is false |
 | `/resources/:slug` | Resource detail; gated ones use `GatedDownloadDialog`. Hidden the same way |
@@ -80,7 +80,7 @@ All routes are client-side. Public pages wrap themselves in `<Layout>` (Navbar +
 - `src/components/ui/` — shadcn/ui primitives (do not hand-edit; regenerate via CLI)
 - `src/components/` — shared components (`Layout`, `Navbar`, `Footer`, `ResourceCard`, `GatedDownloadDialog`, `ChatWidget`, `Section` for Privacy)
 - `src/components/site/` — redesign primitives: `Logo` (transparent wordmark), `SectionIntro` (eyebrow + H2 + lead), `ClosingCta` (dark CTA card)
-- `src/components/home/` — the Home sections in page order (`Hero` + `ResultsReport`, `Problem`, `Offer`, `Process`, `Results`, `Fit`, `Faq`)
+- `src/components/home/` — the Home sections in page order (`Hero` + `AuditReport`, `Problem`, `Offer`, `Process`, `Next`, `Fit`, `Faq`)
 - `src/pages/` — one file per route; use `<Layout>` and `<SEO>` at the top
 
 `<Layout closingCta={{ title, subtitle }} footerVariant="full|minimal">`: Home and Insights (when enabled) pass a closing CTA; Contact uses the minimal footer.
@@ -89,7 +89,7 @@ Data and helpers:
 - `src/lib/site.ts` — `CONTACT_EMAIL`, `CALENDLY_URL`, `INSIGHTS_ENABLED`, `HOME_SECTIONS`, `FAQ_COUNT`. Re-enabling Insights: set the flag to true, restore `/resources` in `sitemap.xml` and `llms.txt`, remove the two `/resources` 302s
 - `src/lib/copy.ts` — derives display strings from en.json values (metric chips, "Week 1: Title" splits)
 - `src/data/resources.ts` — the Insights library; adding a resource is a data-only change. `featured: true` picks the banner (falls back to newest)
-- `src/data/exampleReport.ts` — structure of the hero "Example report"; its strings and illustrative numbers live in `home.report.*`
+- `src/data/exampleReport.ts` — structure of the hero "Example audit"; its strings and illustrative numbers live in `home.report.*`
 
 ### Localization
 
@@ -153,7 +153,7 @@ SESSION_SECRET
 | `src/pages/Home.tsx` | Single-page Home; sections live in `src/components/home/`, JSON-LD has no price |
 | `src/components/ChatWidget.tsx` | AI chat UI with SSE streaming |
 | `src/components/Layout.tsx` | Global layout wrapper |
-| `src/i18n/locales/en.json` | All English UI strings (redesign handoff copy + `resources.*`) |
+| `src/i18n/locales/en.json` | All English UI strings |
 | `vonai_redesign/README.md` | Design handoff: layout, tokens and hard rules for the site |
 | `scripts/check-copy.mjs` | Copy guardrail behind `npm run check:copy` |
 | `src/integrations/supabase/client.ts` | Supabase client init |

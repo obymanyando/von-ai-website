@@ -1,4 +1,4 @@
-# Old-offer pages (retired in the 30-day workflow redesign). Real 301s for
+# Old-offer pages (retired in the 2026 redesign). Real 301s for
 # crawlers; App.tsx also redirects these client-side.
 /ai-roi-sprint / 301
 /ai-roi-sprint/ / 301

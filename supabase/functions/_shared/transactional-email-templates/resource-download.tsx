@@ -62,9 +62,9 @@ const ResourceDownloadEmail = ({ name, resourceSlug, language = 'en' }: Props) =
             <a href={url} style={link}>{url}</a>
           </Text>
           <Text style={text}>
-            Rather talk it through? A free 30-minute call tells you which
-            workflow to take on first. {SITE_NAME} puts one AI workflow into
-            daily use in 30 days and measures it against how you work today.
+            Rather talk it through? A free 30-minute call tells you whether
+            an AI Audit would help your firm: which job to improve first, how it
+            goes today, and whether AI is the right answer.
           </Text>
           <Button href={`${SITE_URL}/contact`} style={buttonOutline}>
             Book a free call

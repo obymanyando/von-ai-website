@@ -1,18 +1,20 @@
 # VonAI
 
-> VonAI builds practical AI workflows for owner-led professional services firms with 10 to 100 people. One AI workflow, live in 30 days, measured against how the firm works today. Based in Helsinki.
+> VonAI runs AI audits for professional services firms with 1 to 100 people, and teaches them to use what the audit finds. Based in Helsinki.
 
-The offer: the client picks one workflow that takes up the team's time. VonAI maps it and records a day-0 baseline in week 1, builds and tests it in weeks 2 and 3 (in the firm's existing tools where possible), puts it into daily use in week 4, and delivers a results report after 30 days of daily use (day 60) using the same measures.
+The offer: every client starts with an AI Audit. It looks at how the firm works today and shows which job to improve first, how that job goes now, and whether AI is the right answer.
 
-Typical workflows:
-- Enquiry handling: replies to website, email and WhatsApp enquiries within minutes, saves contacts to the CRM and offers meeting times. Measured by time to first reply, enquiries left unanswered and meetings booked.
-- Proposal and tender drafting: drafts a first version from tender documents, past proposals and templates for an expert to edit and sign off. Measured by hours per proposal, turnaround time and proposals sent per month.
+The audit comes in two sizes:
+- 1 to 9 people, including one-person firms: a short form and one 90-minute call with the owner. The next working day the client gets the one job to fix first, a number for how it goes today, and a 90-day plan.
+- 10 to 100 people: a staff survey, three interviews and a report, in two weeks. The client gets the three best uses for AI, a baseline number for the first one, an honest view of the team's skills, and a clear next step.
 
-Pricing: the build is a fixed price agreed before work starts, and a monthly fee that starts after the day-60 results report covers monitoring, fixes and small improvements. Monitoring and fixes until the report are included in the build price. The amount depends on the workflow and is quoted after a free 30-minute call. The workflow runs in accounts the client owns.
+After the audit: each audit ends in one of four answers. Train the team (a three-hour hands-on session for up to 12 people), build it in-house with coaching (two 45-minute calls a month), have it built, or don't use AI for this. The client is free to carry out the plan without VonAI. VonAI builds nothing before an audit.
+
+Pricing: the audit has a fixed price that depends on the size of the firm. It is given on a free 30-minute call and agreed before work starts. Training, coaching and builds are priced separately.
 
 ## Pages
 
-- [Home](/): The offer, how it works from kickoff to results, results from earlier work, fit, and FAQ.
+- [Home](/): The audit, how it works, what can follow it, fit, and FAQ.
 - [Contact](/contact): Book a free 30-minute call or send a message.
 - [Privacy Policy](/privacy): How we collect and protect personal data.
 

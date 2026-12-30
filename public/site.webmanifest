@@ -1,7 +1,7 @@
 {
   "name": "VonAI",
   "short_name": "VonAI",
-  "description": "One AI workflow, live in 30 days, measured against how you work today.",
+  "description": "Know where AI pays off before you spend on it.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FBFAF8",
