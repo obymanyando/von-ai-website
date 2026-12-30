@@ -1,170 +1,120 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+// Contact form: save the message, then let the AI agent send the first reply.
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { decide, fallbackReply, type Decision } from "../_shared/lead-agent.ts";
+import { notifyTeam, sendToLead, setStatus, type Lead } from "../_shared/lead-store.ts";
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-interface ContactEmailRequest {
-  name: string;
-  email: string;
-  company?: string;
-  message: string;
-  consent?: boolean;
-  emailType?: "contact" | "pilot-lead";
-}
+// The form emails whatever address is typed in, so cap it to keep it useless for spam.
+const MAX_PER_EMAIL_PER_DAY = 3;
+const MAX_PER_DAY = 50;
 
-const handler = async (req: Request): Promise<Response> => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders },
+  });
+
+const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method !== "POST") return json(405, { error: "Method not allowed" });
 
   try {
-    const { name, email, company, message, consent, emailType = "contact" }: ContactEmailRequest = await req.json();
+    const input = await req.json().catch(() => ({}));
+    const name = clean(input.name, 100);
+    const email = clean(input.email, 255);
+    const company = clean(input.company, 100) || null;
+    const message = clean(input.message, 2000);
 
-    if (consent !== true) {
-      return new Response(
-        JSON.stringify({ error: "Consent to the privacy policy is required." }),
-        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+    if (input.consent !== true) return json(400, { error: "Consent to the privacy policy is required." });
+    if (!name || !message || !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(email)) {
+      return json(400, { error: "Name, a valid email and a message are required." });
     }
 
-    console.log("Processing contact submission from:", name, email);
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // Save to database
-    const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!);
-    const { error: dbError } = await supabase
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const [sameEmail, all] = await Promise.all([
+      db.from("leads").select("id", { count: "exact", head: true }).ilike("email", email.replace(/[\\%_]/g, "\\$&")).gte("created_at", since),
+      db.from("leads").select("id", { count: "exact", head: true }).gte("created_at", since),
+    ]);
+    if ((sameEmail.count ?? 0) >= MAX_PER_EMAIL_PER_DAY || (all.count ?? 0) >= MAX_PER_DAY) {
+      console.warn("contact form daily cap reached");
+      return json(429, { error: "Too many messages. Please email hello@von-ai.com." });
+    }
+
+    const { data: submission, error: subError } = await db
       .from("contact_submissions")
-      .insert({
-        name,
-        email,
-        company,
-        message,
-        consent_given: true,
-        consent_at: new Date().toISOString(),
-      });
+      .insert({ name, email, company, message, consent_given: true, consent_at: new Date().toISOString() })
+      .select("id")
+      .single();
+    if (subError) throw new Error(`saving submission: ${subError.message}`);
 
-    if (dbError) {
-      console.error("Database error:", dbError);
-    } else {
-      console.log("Submission saved to database");
-    }
+    const { data: lead, error: leadError } = await db
+      .from("leads")
+      .insert({ submission_id: submission.id, name, email, company, subject: "Your message to VonAI" })
+      .select()
+      .single<Lead>();
+    if (leadError) throw new Error(`saving lead: ${leadError.message}`);
+    const { error: msgError } = await db
+      .from("lead_messages")
+      .insert({ lead_id: lead.id, direction: "in", body: message });
+    if (msgError) throw new Error(`saving message: ${msgError.message}`);
 
-    // Send notification email to VonAI
-    const notificationRes = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${RESEND_API_KEY}`,
-      },
-      body: JSON.stringify({
-        from: "VonAI Contact <hello@comms.von-ai.com>",
-        to: ["hello@von-ai.com"],
-        subject: `New Contact Form Submission from ${name}`,
-        html: `
-          <h1>New Contact Form Submission</h1>
-          <p><strong>Name:</strong> ${name}</p>
-          <p><strong>Email:</strong> ${email}</p>
-          ${company ? `<p><strong>Company:</strong> ${company}</p>` : ""}
-          <p><strong>Message:</strong></p>
-          <p>${message.replace(/\n/g, "<br>")}</p>
-        `,
-        reply_to: email,
-      }),
-    });
-
-    if (!notificationRes.ok) {
-      const error = await notificationRes.text();
-      console.error("Resend API error (notification):", error);
-      throw new Error(`Failed to send notification email: ${error}`);
-    }
-
-    console.log("Notification email sent successfully");
-
-    // Send confirmation email to the user
-    const confirmationSubject = emailType === "pilot-lead"
-      ? "Your 30-Day Outcome Pilot framework - VonAI"
-      : "We received your message - VonAI";
-
-    const confirmationHtml = emailType === "pilot-lead"
-      ? `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-          <h1 style="color: #1a1a1a; font-size: 24px; margin-bottom: 20px;">Here's your framework, ${name}.</h1>
-          <p style="color: #4a4a4a; font-size: 16px; line-height: 1.6;">
-            The 30-Day Outcome Pilot framework is attached below. It walks you through the 4-week sprint and the artifacts your team will build along the way.
-          </p>
-          <p style="margin: 24px 0;">
-            <a href="https://von-ai.com/30-day-outcome-pilot-framework.pdf" style="background: #1a1a1a; color: #ffffff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-size: 16px; font-weight: 600;">Download the framework PDF</a>
-          </p>
-          <p style="color: #4a4a4a; font-size: 16px; line-height: 1.6;">
-            Reply to this email and we'll send the spreadsheet pack: the workflow scoring sheet and target sheet in Excel / Google Sheets format.
-          </p>
-          <hr style="border: none; border-top: 1px solid #e5e5e5; margin: 30px 0;" />
-          <p style="color: #888; font-size: 14px;">
-            The VonAI Team<br/>
-            <a href="https://von-ai.com" style="color: #888;">von-ai.com</a>
-          </p>
-        </div>
-      `
-      : `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-          <h1 style="color: #1a1a1a; font-size: 24px; margin-bottom: 20px;">Thank you for reaching out, ${name}!</h1>
-          <p style="color: #4a4a4a; font-size: 16px; line-height: 1.6;">
-            We've received your message and will reply within one working day.
-          </p>
-          <p style="color: #4a4a4a; font-size: 16px; line-height: 1.6;">
-            In the meantime, feel free to book a call directly on our <a href="https://von-ai.com/contact" style="color: #2563eb;">contact page</a>.
-          </p>
-          <hr style="border: none; border-top: 1px solid #e5e5e5; margin: 30px 0;" />
-          <p style="color: #888; font-size: 14px;">
-            Best regards,<br/>
-            The VonAI Team
-          </p>
-        </div>
-      `;
-
-    const confirmationRes = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${RESEND_API_KEY}`,
-      },
-      body: JSON.stringify({
-        from: "VonAI <hello@comms.von-ai.com>",
-        to: [email],
-        subject: confirmationSubject,
-        html: confirmationHtml,
-        reply_to: "hello@von-ai.com",
-      }),
-    });
-
-    if (!confirmationRes.ok) {
-      const error = await confirmationRes.text();
-      console.error("Resend API error (confirmation):", error);
-      // Don't throw here - notification was sent, just log the error
-    } else {
-      console.log("Confirmation email sent successfully");
-    }
-
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { "Content-Type": "application/json", ...corsHeaders },
-    });
-  } catch (error: unknown) {
-    console.error("Error in send-contact-email function:", error);
-    return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...corsHeaders },
-      }
-    );
+    // The message is safe now, so the visitor sees success and the reply runs after the response.
+    EdgeRuntime.waitUntil(firstReply(db, lead, message));
+    return json(200, { success: true });
+  } catch (error) {
+    console.error("send-contact-email:", error);
+    return json(500, { error: "Could not send the message." });
   }
-};
+});
 
-serve(handler);
+async function firstReply(db: SupabaseClient, lead: Lead, message: string) {
+  let decision: Decision;
+  let outcome = "";
+  try {
+    decision = await decide(Deno.env.get("GOOGLE_AI_API_KEY") ?? "", lead, [{ direction: "in", body: message }]);
+  } catch (err) {
+    decision = { action: "handoff", reply: fallbackReply(lead.name), reason: `The AI failed: ${err}` };
+  }
+
+  const statuses = { reply: "open", handoff: "handoff", booked: "booked", stop: "closed" } as const;
+  let sent: string | undefined;
+  if (decision.reply) {
+    try {
+      await sendToLead(db, lead, decision.reply);
+      sent = decision.reply;
+    } catch (err) {
+      console.error("first reply:", err);
+      decision.action = "handoff";
+      outcome = "Your reply is needed: the email to the lead could not be sent.";
+    }
+  }
+  await setStatus(db, lead.id, statuses[decision.action]);
+
+  outcome ||= {
+    reply: "New lead. The agent answered and is waiting for a reply or a booking.",
+    handoff: `Your reply is needed. ${decision.reason}`,
+    booked: `The lead says they have booked. ${decision.reason}`,
+    stop: `Closed without a call. ${decision.reason}`,
+  }[decision.action];
+  try {
+    await notifyTeam({
+      subject: `${decision.action === "handoff" ? "Your reply needed" : "New lead"}: ${lead.name}`,
+      lead,
+      incoming: message,
+      outcome,
+      sent,
+    });
+  } catch (err) {
+    console.error("team notification:", err);
+  }
+}

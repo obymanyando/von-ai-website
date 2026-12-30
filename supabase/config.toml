@@ -4,6 +4,9 @@ project_id = "rqoxgcwicjuphfcwbxka"
 [functions.send-contact-email]
 verify_jwt = false
 
+[functions.lead-inbound]
+verify_jwt = false
+
 [functions.chat]
 verify_jwt = false
 
